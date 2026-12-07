@@ -1,0 +1,127 @@
+<div class="min-h-screen bg-stone-100">
+  <header class="border-b border-stone-200 bg-white">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5">
+      <div>
+        <h1 class="text-2xl font-black tracking-tight text-stone-900"><span aria-hidden="true">🗒️ </span>Minhas Notas</h1>
+        <p class="text-sm text-stone-500">
+          @if (notes().length === 0) {
+            Nenhuma nota ainda
+          } @else {
+            {{ notes().length }} {{ notes().length === 1 ? 'nota' : 'notas' }}
+          }
+        </p>
+      </div>
+      <button
+        type="button"
+        (click)="editor.set({ mode: 'new' })"
+        class="rounded-xl bg-stone-900 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+      >+ Nova nota</button>
+    </div>
+  </header>
+
+  <div class="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[240px_1fr]">
+    <aside class="space-y-5" aria-label="Busca e etiquetas">
+      <div>
+        <label for="search" class="text-sm font-semibold text-stone-700">Buscar notas</label>
+        <input
+          id="search"
+          type="search"
+          [value]="query()"
+          (input)="onSearch($event)"
+          placeholder="Título, texto ou etiqueta"
+          class="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-100"
+        />
+      </div>
+      <nav aria-label="Filtrar por etiqueta">
+        <h2 class="text-sm font-semibold text-stone-700">Etiquetas</h2>
+        <ul class="mt-2 flex flex-wrap gap-2 md:flex-col md:items-stretch">
+          <li>
+            <button
+              type="button"
+              [attr.aria-pressed]="tag() === null"
+              (click)="tag.set(null)"
+              class="w-full rounded-lg px-3 py-1.5 text-left text-sm text-stone-600 transition hover:bg-white aria-pressed:bg-amber-100 aria-pressed:font-semibold aria-pressed:text-amber-900 focus-visible:outline-2 focus-visible:outline-amber-500"
+            >Todas</button>
+          </li>
+          @for (t of tags(); track t.tag) {
+            <li>
+              <button
+                type="button"
+                [attr.aria-pressed]="tag() === t.tag"
+                [attr.aria-label]="'#' + t.tag + ' (' + t.count + ')'"
+                (click)="toggleTag(t.tag)"
+                class="flex w-full justify-between gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-stone-600 transition hover:bg-white aria-pressed:bg-amber-100 aria-pressed:font-semibold aria-pressed:text-amber-900 focus-visible:outline-2 focus-visible:outline-amber-500"
+              >
+                <span>#{{ t.tag }}</span>
+                <span class="text-stone-400">{{ t.count }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </nav>
+    </aside>
+
+    <main class="space-y-6">
+      <p role="status" aria-live="polite" class="sr-only">{{ message() }}</p>
+
+      @if (deleted(); as note) {
+        <div class="flex items-center justify-between gap-3 rounded-xl bg-stone-900 px-4 py-3 text-sm text-white" role="alert">
+          <span>Nota "{{ note.title || 'Sem título' }}" excluída.</span>
+          <div class="flex gap-2">
+            <button type="button" (click)="undo()" class="font-semibold text-amber-300 hover:underline focus-visible:outline-2 focus-visible:outline-amber-300">Desfazer</button>
+            <button type="button" aria-label="Fechar aviso" (click)="deleted.set(null)" class="px-1 text-stone-400 hover:text-white">✕</button>
+          </div>
+        </div>
+      }
+
+      @if (editor().mode !== 'closed') {
+        @if (editingNote(); as note) {
+          <app-note-editor [note]="note" (saved)="save($event)" (cancelled)="editor.set({ mode: 'closed' })" />
+        } @else {
+          <app-note-editor (saved)="save($event)" (cancelled)="editor.set({ mode: 'closed' })" />
+        }
+      }
+
+      @if (notes().length === 0) {
+        <div class="rounded-3xl border-2 border-dashed border-stone-300 p-10 text-center text-stone-500" data-testid="empty">
+          Nenhuma nota ainda. Clique em <strong>Nova nota</strong> para começar.
+        </div>
+      } @else if (visible().length === 0) {
+        <div class="rounded-3xl border-2 border-dashed border-stone-300 p-10 text-center text-stone-500" data-testid="no-results">
+          Nada encontrado para essa busca.
+        </div>
+      } @else {
+        @if (pinned().length > 0) {
+          <section aria-labelledby="fixadas">
+            <h2 id="fixadas" class="mb-3 text-xs font-bold uppercase tracking-wider text-stone-500">Fixadas</h2>
+            <ng-container *ngTemplateOutlet="grid; context: { $implicit: pinned() }" />
+          </section>
+        }
+        @if (others().length > 0) {
+          <section aria-labelledby="outras">
+            <h2 id="outras" class="mb-3 text-xs font-bold uppercase tracking-wider text-stone-500">
+              {{ pinned().length > 0 ? 'Outras' : 'Notas' }}
+            </h2>
+            <ng-container *ngTemplateOutlet="grid; context: { $implicit: others() }" />
+          </section>
+        }
+      }
+    </main>
+  </div>
+</div>
+
+<ng-template #grid let-list>
+  <ul class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    @for (note of $any(list); track note.id) {
+      <li>
+        <app-note-card
+          [note]="note"
+          (edit)="editor.set({ mode: 'edit', note: note })"
+          (togglePin)="togglePin(note)"
+          (remove)="remove(note)"
+          (tagClick)="tag.set($event)"
+        />
+      </li>
+    }
+  </ul>
+</ng-template>
