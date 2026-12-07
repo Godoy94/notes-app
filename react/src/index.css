@@ -1,0 +1,16 @@
+@import 'tailwindcss';
+
+@layer base {
+  body {
+    @apply bg-slate-100 text-slate-800 antialiased;
+  }
+}
+
+@layer components {
+  .note-markdown h3 { @apply mb-2 text-xl font-bold; }
+  .note-markdown h4 { @apply mb-2 text-lg font-bold; }
+  .note-markdown h5 { @apply mb-2 font-bold; }
+  .note-markdown p { @apply mb-2; }
+  .note-markdown ul { @apply mb-2 list-disc pl-5; }
+  .note-markdown code { @apply rounded bg-stone-100 px-1 py-0.5 font-mono text-sm; }
+}
